@@ -1,164 +1,118 @@
-# KiraPay API Integration Setup
+# TipHub – Cross-Chain Creator Tipping Platform
 
-This project demonstrates how to integrate with the KiraPay API using Next.js. It provides a complete example of creating payment links, managing transactions, and looking up link details.
+## Overview
+
+TipHub lets creators embed a universal “Tip” button on any website or stream and receive crypto tips from 70+ blockchains. Powered by KiraPay’s cross-chain gateway, TipHub aggregates all tips into one dashboard and settles instantly in the creator’s preferred stablecoin.
+
+## Features
+
+- **Universal Tip Widget**: Embed a widget or link; fans tip with any supported blockchain/token.  
+- **Instant Settlement**: KiraPay routes and converts tokens to USDC (or chosen stablecoin) via AAVE.  
+- **Creator Dashboard**: Real-time feed of incoming tips, balances, and donor metadata.  
+- **Social Overlays**: Live “Tip Wall” for streams and one-click social sharing.  
+- **APIs & Webhooks**: REST endpoints to fetch tip events and webhooks for real-time notifications.  
 
 ## Environment Setup
 
-1. Create a `.env` file in the root directory:
-
-```bash
-# KiraPay API Configuration
-NEXT_PUBLIC_KIRAPAY_API_KEY=your_kirapay_api_key_here
-```
-
-2. Replace `your_kirapay_api_key_here` with your actual KiraPay API key.
+1. Create a `.env` file at the project root:
+   ```bash
+   NEXT_PUBLIC_KIRAPAY_API_KEY=your_kirapay_api_key_here
+   ```
+2. Replace `your_kirapay_api_key_here` with the key from your KiraPay dashboard.
 
 ## Project Structure
 
 ```
 src/
-├── types/
-│   └── kirapay.ts          # TypeScript interfaces for API types
-├── lib/
-│   └── kirapay-api.ts      # API service class with all endpoints
 ├── components/
-│   ├── CreateLinkForm.tsx  # Form for creating payment links
-│   ├── LinksList.tsx       # Display and manage payment links
-│   ├── TransactionsList.tsx # View and filter transactions
-│   ├── LinkLookup.tsx      # Lookup link details by code
-│   └── StatusMessage.tsx   # Success/error message component
-└── app/
-    └── page.tsx            # Main page with tabbed interface
+│   ├── TipWidget.tsx         # Embed widget for donating
+│   ├── Dashboard.tsx         # Creator dashboard interface
+│   ├── Overlay.tsx           # Live tip overlay for streams
+│   └── StatusMessage.tsx     # Success/error messages
+├── lib/
+│   └── kirapay.ts            # KiraPay API integration functions
+├── pages/
+│   ├── index.tsx             # Landing page with embed demo
+│   └── dashboard.tsx         # Creator dashboard
+└── types/
+    └── tiphub.ts             # TypeScript interfaces
 ```
 
-## API Endpoints Used
+## Key API Endpoints
 
-### 1. Create Payment Link
-- **Endpoint**: `POST /link/generate`
-- **Purpose**: Create a new payment link
-- **Authentication**: Required (API key)
+- **POST /link/generate** – Create a tip link  
+- **GET /link** – List tip links (paginated)  
+- **GET /wallet/transactions** – Fetch tip transactions with filters  
+- **Webhooks** – Receive settlement events  
 
-### 2. Get User Links
-- **Endpoint**: `GET /link`
-- **Purpose**: Retrieve paginated list of user's payment links
-- **Authentication**: Required (API key)
-
-### 3. Get Link by Code
-- **Endpoint**: `GET /link/{code}`
-- **Purpose**: Get link details by code (public endpoint)
-- **Authentication**: Not required
-
-### 4. Get Wallet Transactions
-- **Endpoint**: `GET /wallet/transactions`
-- **Purpose**: Retrieve paginated list of transactions with filters
-- **Authentication**: Required (API key)
+(All requests require `x-api-key` header with your KiraPay API key.)
 
 ## Usage Examples
 
-### Creating a Payment Link
+### Generate Tip Link
 
 ```typescript
-import { createPaymentLink } from '@/lib/kirapay-api';
+import { createTipLink } from '@/lib/kirapay';
 
-const response = await createPaymentLink({
+const { data } = await createTipLink({
   currency: 'USDC',
-  receiver: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
-  price: 100.5,
-  name: 'Order #A1209',
-  redirectUrl: 'https://merchant.example.com/thank-you'
+  receiver: '0xCreatorWalletAddress',
+  price: 1.0,
+  name: 'Support My Stream',
+  redirectUrl: 'https://tiphub.app/thank-you'
 });
+console.log(data.url);
 ```
 
-### Getting User Links
+### Fetch Transactions
 
 ```typescript
-import { getPaymentLinks } from '@/lib/kirapay-api';
+import { getTransactions } from '@/lib/kirapay';
 
-const response = await getPaymentLinks(1, 10); // page 1, limit 10
-console.log(response.data.links);
-```
-
-### Looking up a Link by Code
-
-```typescript
-import { getLinkByCode } from '@/lib/kirapay-api';
-
-const response = await getLinkByCode('abc123def4');
-console.log(response.data);
-```
-
-### Getting Transactions with Filters
-
-```typescript
-import { getTransactions } from '@/lib/kirapay-api';
-
-const response = await getTransactions({
-  status: 'COMPLETED',
-  from_date: '2025-01-01T00:00:00.000Z',
-  to_date: '2025-01-31T23:59:59.999Z',
+const { data } = await getTransactions({
   page: 1,
-  limit: 10
+  limit: 20,
+  status: 'COMPLETED'
 });
+console.log(data.transactions);
 ```
 
 ## Development
 
-1. Install dependencies:
-```bash
-npm install
-```
+1. Install dependencies:  
+   ```bash
+   npm install
+   ```
+2. Set up `.env` with your KiraPay API key.  
+3. Start dev server:  
+   ```bash
+   npm run dev
+   ```
+4. Open [http://localhost:3000](http://localhost:3000).
 
-2. Set up your environment variables (see Environment Setup above)
+## Production
 
-3. Run the development server:
-```bash
-npm run dev
-```
+1. Build:  
+   ```bash
+   npm run build
+   ```
+2. Start:  
+   ```bash
+   npm start
+   ```
 
-4. Open [http://localhost:3000](http://localhost:3000) in your browser
+## How TipHub Works
 
-## Production Deployment
-
-1. Build the project:
-```bash
-npm run build
-```
-
-2. Start the production server:
-```bash
-npm start
-```
-
-## Direct API Usage
-
-You can also use the API functions directly without components:
-
-```tsx
-import { createPaymentLink, getPaymentLinks, getLinkByCode, getTransactions } from '@/lib/kirapay-api';
-
-// Create a payment link
-const response = await createPaymentLink({
-  currency: 'USDC',
-  receiver: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
-  price: 100.5,
-  name: 'Order #A1209'
-});
-
-// Get user links
-const links = await getPaymentLinks(1, 10);
-
-// Lookup link by code
-const linkDetails = await getLinkByCode('abc123def4');
-
-// Get transactions with filters
-const transactions = await getTransactions({
-  status: 'COMPLETED',
-  page: 1,
-  limit: 10
-});
-```
-
+1. **Creator Onboarding**: Creator obtains an API key from KiraPay.  
+2. **Embed Widget**: Add TipHub widget snippet or link.  
+3. **Fan Tips**: Fans choose a blockchain/token; KiraPay handles routing and conversion.  
+4. **Settlement**: Tips are settled in stablecoin and recorded in TipHub dashboard.  
+5. **Live Overlay**: Webhooks update live stream overlays and send notifications.
 
 ## Support
 
-For KiraPay API support, please refer to the official [KiraPay](https://www.kira-pay.com/) documentation or contact their support team.
+For KiraPay API details, visit [KiraPay Docs](https://docs.kira-pay.com) or contact support.
+
+## License
+
+MIT
